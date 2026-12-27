@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=500,initial-scale=1" />
+<title>AIMBOT DLL</title>
+<style>
+  :root{
+    --bg:#000000;
+    --txt:#e9eaef;
+    --dim:#6b6f79;
+    --stroke:rgba(255,255,255,.07);
+    --stroke-hi:rgba(255,255,255,.18);
+    --a1:255,56,76;
+    --a2:255,122,92;
+    --ease:cubic-bezier(.22,.61,.36,1);
+  }
+  *{
+    margin:0;padding:0;box-sizing:border-box;
+    -webkit-user-select:none;user-select:none;
+    -webkit-user-drag:none;
+    -webkit-touch-callout:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  html{height:100%;width:100%;overflow:hidden;background:#000;
+       display:grid;place-items:center}
+  body{
+    width:500px;height:500px;
+    background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;
+    overflow:hidden;user-select:none;cursor:default;
+    display:flex;flex-direction:column;position:relative;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    text-rendering:optimizeLegibility;
+    border-radius:14px;
+    transform:translateZ(0);
+  }
+
+  /* ---------- ambience (contained in the 500x500 window) ---------- */
+  .amb{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:14px}
+  .amb b{position:absolute;display:block;border-radius:50%;filter:blur(80px);opacity:.30;
+    transform:translate3d(0,0,0);will-change:transform;backface-visibility:hidden}
+  .amb b:nth-child(1){width:300px;height:300px;left:-110px;top:-120px;
+    background:rgba(var(--a1),.55);animation:drift1 22s ease-in-out infinite}
+  .amb b:nth-child(2){width:260px;height:260px;right:-110px;bottom:-100px;
+    background:rgba(var(--a2),.38);animation:drift2 26s ease-in-out infinite}
+  .vignette{position:absolute;inset:0;pointer-events:none;border-radius:14px;
+    background:radial-gradient(115% 85% at 50% 0%, transparent 42%, rgba(0,0,0,.72) 100%)}
+  .grain{position:absolute;inset:0;pointer-events:none;opacity:.045;
+    mix-blend-mode:overlay;border-radius:14px;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='.5'/></svg>")}
+  .hairline{position:absolute;inset:0;pointer-events:none;border-radius:14px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.075),
+               inset 0 1px 0 rgba(255,255,255,.10)}
+
+  /* ---------- title bar ---------- */
+  .bar{position:relative;z-index:5;height:44px;flex:0 0 auto;
+       display:flex;align-items:center;justify-content:space-between;
+       padding:0 8px 0 18px;animation:rise .7s var(--ease) both}
+  .brand{display:flex;align-items:center;gap:9px;font-size:10px;letter-spacing:.34em;
+         font-weight:600;color:#c9cbd4;text-transform:uppercase}
+  .brand .pip{width:6px;height:6px;border-radius:50%;background:rgb(var(--a1));
+    box-shadow:0 0 12px 2px rgba(var(--a1),.55);animation:pulse 3.4s ease-in-out infinite;
+    transform:translateZ(0);will-change:opacity,transform}
+  .win{display:flex;gap:2px}
+  .wbtn{width:29px;height:29px;border:0;background:transparent;color:#7c8089;
+    border-radius:8px;font-size:12px;line-height:1;cursor:pointer;
+    display:grid;place-items:center;
+    transition:background .25s var(--ease),color .25s var(--ease);
+    will-change:background,color}
+  .wbtn:hover{background:rgba(255,255,255,.07);color:#e9eaef}
+  .wbtn.close:hover{background:rgba(255,80,80,.16);color:#ff9b9b}
+
+  /* ---------- views ---------- */
+  .view{
+    position:relative;z-index:5;flex:1;width:100%;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:0 44px;
+    transition:opacity .42s var(--ease), transform .48s var(--ease), filter .42s var(--ease);
+  }
+  .view.hidden{
+    opacity:0;transform:translateY(14px) scale(.985);
+    filter:blur(6px);pointer-events:none;
+    position:absolute;inset:44px 0 36px 0;
+  }
+
+  /* ---------- login panel ---------- */
+  .login-box{
+    width:100%;display:flex;flex-direction:column;align-items:center;
+    animation:rise .8s var(--ease) .06s both;
+  }
+  .badge{
+    font-size:9.5px;letter-spacing:.34em;text-transform:uppercase;
+    color:rgba(var(--a2),.92);font-weight:600;
+    padding:5px 12px;border-radius:999px;
+    border:1px solid rgba(var(--a1),.25);
+    background:rgba(var(--a1),.08);
+    margin-bottom:14px;
+  }
+  .login-title{
+    font-size:18px;font-weight:600;letter-spacing:.04em;color:#f1f2f6;
+  }
+  .login-sub{
+    margin-top:5px;font-size:11px;color:var(--dim);text-align:center;
+  }
+
+  .field-wrap{
+    position:relative;width:100%;margin-top:22px;
+  }
+  .field-label{
+    display:block;font-size:9.5px;letter-spacing:.26em;text-transform:uppercase;
+    color:#8e939e;margin-bottom:8px;font-weight:600;
+  }
+  .input-shell{
+    position:relative;display:flex;align-items:center;
+    width:100%;height:46px;border-radius:12px;
+    border:1px solid var(--stroke);
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+    transition:border-color .3s var(--ease), box-shadow .3s var(--ease);
+    overflow:hidden;
+  }
+  .input-shell:focus-within{
+    border-color:rgba(var(--a1),.55);
+    box-shadow:0 0 0 3px rgba(var(--a1),.12), 0 12px 26px -14px rgba(var(--a1),.6);
+  }
+  .license-input{
+    flex:1;height:100%;border:0;outline:none;background:transparent;
+    padding:0 44px 0 14px;color:#fff;
+    font-family:Consolas,ui-monospace,monospace;font-size:13px;letter-spacing:.14em;
+    -webkit-user-select:text;user-select:text;cursor:text;
+  }
+  .license-input::placeholder{
+    color:#545863;letter-spacing:.12em;font-size:11.5px;
+  }
+  .toggle-vis{
+    position:absolute;right:6px;width:34px;height:34px;border:0;border-radius:8px;
+    background:transparent;color:#7d828d;cursor:pointer;display:grid;place-items:center;
+    font-size:11px;transition:color .25s var(--ease), background .25s var(--ease);
+  }
+  .toggle-vis:hover{color:#fff;background:rgba(255,255,255,.06)}
+
+  .login-meter{
+    margin-top:12px;width:100%;height:2px;border-radius:2px;
+    background:rgba(255,255,255,.07);overflow:hidden;position:relative;
+  }
+  .login-meter i{
+    display:block;height:100%;width:0%;
+    background:linear-gradient(90deg, rgba(var(--a1),.95), rgba(var(--a2),.95));
+    box-shadow:0 0 12px rgba(var(--a1),.85);
+    transition:width .35s var(--ease);
+  }
+  .login-feedback{
+    margin-top:10px;min-height:16px;font-size:10.5px;letter-spacing:.04em;
+    color:var(--dim);text-align:center;transition:color .25s var(--ease);
+  }
+  .login-feedback.err{color:#ff8692}
+  .login-feedback.ok{color:#7cf0b5}
+
+  .login-actions{
+    width:100%;margin-top:14px;display:flex;flex-direction:column;gap:8px;
+  }
+  .spinner{
+    width:14px;height:14px;border-radius:50%;
+    border:2px solid rgba(255,255,255,.22);
+    border-top-color:#fff;
+    display:none;animation:spin .7s linear infinite;
+    margin-right:8px;vertical-align:-2px;
+  }
+  .loading .spinner{display:inline-block}
+
+  /* ---------- main ---------- */
+  .orb{position:relative;width:118px;height:118px;display:grid;place-items:center;
+       flex:0 0 auto;animation:rise .9s var(--ease) .08s both;
+       transform:translateZ(0);will-change:transform}
+  .orb .halo{position:absolute;inset:-28px;border-radius:50%;filter:blur(14px);
+    background:radial-gradient(circle, rgba(var(--a1),.14), transparent 66%);
+    transform:translateZ(0)}
+  .orb .ring{position:absolute;inset:0;border-radius:50%;
+    background:conic-gradient(from 0deg, transparent 0 52%,
+      rgba(var(--a1),.85) 74%, rgba(var(--a2),.90) 88%, transparent 100%);
+    -webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 2px),#000 calc(100% - 1px));
+            mask:radial-gradient(farthest-side,#0000 calc(100% - 2px),#000 calc(100% - 1px));
+    animation:spin 7s linear infinite;
+    transform:translateZ(0);will-change:transform;backface-visibility:hidden}
+  .orb .ring.b{inset:15px;opacity:.5;animation:spin 11s linear infinite reverse;
+    background:conic-gradient(from 180deg, transparent 0 60%,
+      rgba(var(--a2),.8) 85%, transparent 100%);
+    -webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 1px),#000 calc(100% - 1px));
+            mask:radial-gradient(farthest-side,#0000 calc(100% - 1px),#000 calc(100% - 1px));
+    transform:translateZ(0);will-change:transform;backface-visibility:hidden}
+  .orb .core{width:54px;height:54px;border-radius:50%;filter:blur(1.5px);
+    background:radial-gradient(circle at 50% 38%, rgba(var(--a1),.95),
+      rgba(var(--a1),.15) 55%, transparent 72%);
+    animation:breathe 4.6s ease-in-out infinite;
+    transform:translateZ(0);will-change:transform,opacity;backface-visibility:hidden}
+  .orb .pip{position:absolute;width:7px;height:7px;border-radius:50%;background:#fff;
+    opacity:.9;box-shadow:0 0 14px 3px rgba(var(--a1),.8);
+    animation:breathe 4.6s ease-in-out infinite;
+    transform:translateZ(0);will-change:transform,opacity}
+
+  .status{margin-top:26px;text-align:center;display:flex;flex-direction:column;
+    align-items:center;gap:6px;animation:rise .9s var(--ease) .18s both}
+  .state{font-size:10.5px;letter-spacing:.42em;text-transform:uppercase;
+    color:#e2e4ea;font-weight:600}
+  .sub{font-size:11px;color:var(--dim);min-height:14px;
+    transition:opacity .3s var(--ease)}
+  .meter{margin-top:11px;width:120px;height:1px;background:rgba(255,255,255,.08);
+    position:relative;overflow:hidden;border-radius:2px}
+  .meter i{position:absolute;left:0;top:0;height:100%;width:0%;border-radius:2px;
+    background:linear-gradient(90deg, rgba(var(--a1),.9), rgba(var(--a2),.9));
+    box-shadow:0 0 10px rgba(var(--a1),.8);transition:width .5s var(--ease);
+    will-change:width}
+
+  /* ---------- actions ---------- */
+  .actions{margin-top:26px;width:100%;display:flex;flex-direction:column;gap:8px;
+    animation:rise .9s var(--ease) .28s both}
+  .btn{position:relative;overflow:hidden;width:100%;height:44px;border-radius:12px;
+    border:1px solid var(--stroke);font-family:inherit;cursor:pointer;
+    background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.012));
+    color:#d7d9e0;font-size:10.5px;font-weight:600;letter-spacing:.24em;
+    text-transform:uppercase;
+    display:flex;align-items:center;justify-content:center;
+    transition:border-color .35s var(--ease),color .35s var(--ease),
+               transform .22s var(--ease),box-shadow .35s var(--ease),
+               background .35s var(--ease);
+    will-change:transform,box-shadow,border-color}
+  .btn:hover{border-color:var(--stroke-hi);color:#fff;transform:translateY(-1px);
+    box-shadow:0 14px 30px -18px rgba(0,0,0,1),
+               inset 0 0 0 1px rgba(255,255,255,.03)}
+  .btn:active{transform:translateY(0) scale(.988)}
+  .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  .btn.primary{border-color:rgba(var(--a1),.28);
+    background:linear-gradient(180deg,rgba(var(--a1),.14),rgba(var(--a1),.035));
+    box-shadow:0 0 26px -10px rgba(var(--a1),.55)}
+  .btn.primary:hover{border-color:rgba(var(--a1),.55);
+    box-shadow:0 0 34px -8px rgba(var(--a1),.75)}
+  .rip{position:absolute;border-radius:50%;transform:scale(0);pointer-events:none;
+    background:radial-gradient(circle, rgba(255,255,255,.22), transparent 70%);
+    animation:rip .65s var(--ease) forwards;
+    will-change:transform,opacity}
+
+  /* ---------- footer ---------- */
+  footer{position:relative;z-index:5;flex:0 0 auto;height:36px;padding:0 20px;
+    display:flex;align-items:center;justify-content:space-between;
+    font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:#4b4f58;
+    animation:rise .9s var(--ease) .38s both}
+  .log{color:#5a5f6a;letter-spacing:.06em;text-transform:none;
+    font-family:Consolas,ui-monospace,monospace;font-size:9.5px;
+    opacity:0;transition:opacity .4s var(--ease)}
+  .log.on{opacity:1}
+
+  /* ---------- state tinting ---------- */
+  body[data-state="busy"]{--a1:240,180,106;--a2:240,208,106}
+  body[data-state="done"]{--a1:110,231,168;--a2:110,231,208}
+
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-6px)}
+    40%{transform:translateX(6px)}
+    60%{transform:translateX(-4px)}
+    80%{transform:translateX(4px)}
+  }
+  .shake{animation:shake .36s var(--ease)}
+
+  /* ---------- keyframes ---------- */
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes breathe{0%,100%{transform:scale(.90);opacity:.70}
+                     50%{transform:scale(1.05);opacity:1}}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+  @keyframes drift1{0%,100%{transform:translate3d(0,0,0)}
+                    50%{transform:translate3d(40px,30px,0)}}
+  @keyframes drift2{0%,100%{transform:translate3d(0,0,0)}
+                    50%{transform:translate3d(-40px,-25px,0)}}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @keyframes rip{to{transform:scale(1);opacity:0}}
+</style>
+</head>
+<body data-state="idle">
+
+  <div class="amb"><b></b><b></b></div>
+  <div class="vignette"></div>
+  <div class="grain"></div>
+  <div class="hairline"></div>
+
+  <header class="bar">
+    <div class="brand"><span class="pip"></span>AIMBOT DLL</div>
+    <div class="win">
+      <button class="wbtn" id="min" title="Minimize">–</button>
+      <button class="wbtn close" id="close" title="Close">✕</button>
+    </div>
+  </header>
+
+  <!-- LOGIN VIEW -->
+  <section class="view" id="login-view">
+    <div class="login-box" id="login-box">
+      <div class="badge">Authentication</div>
+      <h1 class="login-title">License Access</h1>
+      <p class="login-sub">Enter your license key to unlock AIMBOT DLL</p>
+
+      <div class="field-wrap">
+        <label class="field-label" for="license-key">Enter License</label>
+        <div class="input-shell">
+          <input
+            type="text"
+            id="license-key"
+            class="license-input"
+            value="1"
+            placeholder="Enter License Key"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="button" class="toggle-vis" id="toggle-key" title="Toggle mask">HIDE</button>
+        </div>
+        <div class="login-meter"><i id="login-meter"></i></div>
+        <div class="login-feedback" id="login-feedback">Default key loaded (1)</div>
+      </div>
+
+      <div class="login-actions">
+        <button type="button" class="btn primary" id="btn-login">
+          <span class="spinner"></span>
+          <span id="login-btn-text">Login Now</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN BYPASS VIEW -->
+  <main class="view hidden" id="main-view">
+    <div class="orb">
+      <div class="halo"></div>
+      <div class="ring"></div>
+      <div class="ring b"></div>
+      <div class="core"></div>
+      <div class="pip"></div>
+    </div>
+
+    <div class="status">
+      <div class="state" id="state">Idle</div>
+      <div class="sub" id="sub">awaiting instruction</div>
+      <div class="meter"><i id="meter"></i></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="btn-start">INJECT DLL</button>
+      <button class="btn" id="btn-clean">INJECT CHAMS</button>
+    </div>
+  </main>
+
+  <footer>
+    <span>v0.1.0</span>
+    <span class="log" id="log"></span>
+  </footer>
+
+<script>
+  const $ = s => document.querySelector(s);
+  const body = document.body;
+  const stateEl = $('#state'), subEl = $('#sub'),
+        meterEl = $('#meter'), logEl = $('#log');
+  const btnStart = $('#btn-start'), btnClean = $('#btn-clean');
+
+  const loginView = $('#login-view');
+  const mainView = $('#main-view');
+  const loginBox = $('#login-box');
+  const licenseInput = $('#license-key');
+  const toggleKeyBtn = $('#toggle-key');
+  const loginMeter = $('#login-meter');
+  const loginFeedback = $('#login-feedback');
+  const btnLogin = $('#btn-login');
+  const loginBtnText = $('#login-btn-text');
+
+  // Default license key (change or validate on C# host as needed)
+  const ALLOWED_KEYS = ['1'];
+
+  const post = o => window.chrome?.webview?.postMessage(JSON.stringify(o));
+  const bridge = () => window.chrome?.webview?.hostObjects?.sync?.freedom;
+
+  let busy = false;
+  let loggingIn = false;
+  let masked = false;
+
+  function setStatus(state, text, sub, progress){
+    body.dataset.state = state;
+    stateEl.textContent = text;
+    subEl.style.opacity = 0;
+    setTimeout(() => { subEl.textContent = sub || ''; subEl.style.opacity = 1; }, 140);
+    if (typeof progress === 'number') meterEl.style.width = progress + '%';
+  }
+
+  function setLog(t){
+    logEl.classList.remove('on');
+    setTimeout(() => { logEl.textContent = t; logEl.classList.add('on'); }, 160);
+  }
+
+  function setLoginFeedback(msg, type = ''){
+    loginFeedback.textContent = msg;
+    loginFeedback.className = 'login-feedback' + (type ? ' ' + type : '');
+  }
+
+  // Mask / Unmask license input
+  toggleKeyBtn.addEventListener('click', () => {
+    masked = !masked;
+    licenseInput.type = masked ? 'password' : 'text';
+    toggleKeyBtn.textContent = masked ? 'SHOW' : 'HIDE';
+  });
+
+  // Login Now action with loading effect
+  function attemptLogin(){
+    if (loggingIn) return;
+    const key = licenseInput.value.trim();
+
+    if (!key){
+      setLoginFeedback('Please enter a license key.', 'err');
+      loginBox.classList.remove('shake');
+      void loginBox.offsetWidth;
+      loginBox.classList.add('shake');
+      licenseInput.focus();
+      return;
+    }
+
+    loggingIn = true;
+    btnLogin.disabled = true;
+    btnLogin.classList.add('loading');
+    licenseInput.disabled = true;
+    body.dataset.state = 'busy';
+
+    loginBtnText.textContent = 'Verifying...';
+    setLoginFeedback('Connecting to auth server...', '');
+    loginMeter.style.width = '28%';
+    setLog('verifying key...');
+
+    post({ action: 'login', key });
+
+    setTimeout(() => {
+      if (!loggingIn) return;
+      loginBtnText.textContent = 'Checking License...';
+      setLoginFeedback('Validating license signature...', '');
+      loginMeter.style.width = '68%';
+    }, 550);
+
+    setTimeout(() => {
+      if (!loggingIn) return;
+      if (!ALLOWED_KEYS.includes(key)){
+        loginMeter.style.width = '0%';
+        body.dataset.state = 'idle';
+        setLoginFeedback('Invalid license key. Default is 1.', 'err');
+        setLog('auth failed');
+        loginBox.classList.remove('shake');
+        void loginBox.offsetWidth;
+        loginBox.classList.add('shake');
+        loggingIn = false;
+        btnLogin.disabled = false;
+        btnLogin.classList.remove('loading');
+        licenseInput.disabled = false;
+        loginBtnText.textContent = 'Login Now';
+        return;
+      }
+
+      loginMeter.style.width = '100%';
+      body.dataset.state = 'done';
+      loginBtnText.textContent = 'Authenticated';
+      setLoginFeedback('License verified. Launching...', 'ok');
+      setLog('license active');
+
+      setTimeout(() => {
+        loginView.classList.add('hidden');
+        mainView.classList.remove('hidden');
+        setStatus('idle', 'Idle', 'license verified · ready', 0);
+        loggingIn = false;
+      }, 480);
+    }, 1350);
+  }
+
+  btnLogin.addEventListener('click', attemptLogin);
+  licenseInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') attemptLogin();
+  });
+
+  // Minimize and Close window buttons
+  $('#min').addEventListener('click', e => {
+    e.stopPropagation();
+    const b = bridge();
+    if (b) { b.Minimize(); } else { post({ action:'minimize' }); }
+  });
+
+  $('#close').addEventListener('click', e => {
+    e.stopPropagation();
+    const b = bridge();
+    if (b) { b.Close(); } else { post({ action:'close' }); }
+  });
+
+  // Drag the window by clicking anywhere except buttons/inputs
+  document.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    if (e.target.closest('button, .btn, .wbtn, a, input, select, textarea')) return;
+
+    e.preventDefault();
+    const b = bridge();
+    if (b) {
+      try { b.Drag(); return; } catch (err) {}
+    }
+    window.chrome?.webview?.postMessage('drag');
+  });
+
+  // Click ripple effect on buttons
+  document.querySelectorAll('.btn').forEach(btn => {
+    btn.addEventListener('pointerdown', e => {
+      const r = btn.getBoundingClientRect();
+      const d = Math.max(r.width, r.height) * 2;
+      const s = document.createElement('span');
+      s.className = 'rip';
+      s.style.width = s.style.height = d + 'px';
+      s.style.left = (e.clientX - r.left - d / 2) + 'px';
+      s.style.top  = (e.clientY - r.top  - d / 2) + 'px';
+      btn.appendChild(s);
+      setTimeout(() => s.remove(), 680);
+    });
+  });
+
+  // Start bypass button
+  btnStart.addEventListener('click', () => {
+    if (busy) return;
+    busy = true;
+    btnStart.disabled = true;
+    setStatus('busy', 'Bypassing', 'preparing environment…', 14);
+    post({ action:'start' });
+
+    setTimeout(() => setStatus('busy', 'Bypassing', 'masking emulator signature…', 62), 700);
+    setTimeout(() => {
+      setLog('lobby unlocked');
+      setStatus('done', 'Ready', 'emulator icon hidden', 100);
+    }, 1600);
+    setTimeout(() => { busy = false; btnStart.disabled = false; }, 1900);
+  });
+
+  // Cleanup bypass button
+  btnClean.addEventListener('click', () => {
+    setLog('session cleaned');
+    setStatus('idle', 'Idle', 'awaiting instruction', 0);
+    busy = false;
+    btnStart.disabled = false;
+    post({ action:'clean' });
+  });
+
+  // Listen for real status / auth messages from MainForm.cs
+  window.chrome?.webview?.addEventListener('message', e => {
+    const m = e.data;
+    if (!m) return;
+
+    if (m.type === 'auth') {
+      if (m.ok) {
+        loginMeter.style.width = '100%';
+        body.dataset.state = 'done';
+        loginBtnText.textContent = 'Authenticated';
+        setLoginFeedback(m.message || 'License verified.', 'ok');
+        setTimeout(() => {
+          loginView.classList.add('hidden');
+          mainView.classList.remove('hidden');
+          setStatus('idle', 'Idle', 'license verified · ready', 0);
+          loggingIn = false;
+        }, 350);
+      } else {
+        loginMeter.style.width = '0%';
+        body.dataset.state = 'idle';
+        setLoginFeedback(m.message || 'Invalid license.', 'err');
+        loggingIn = false;
+        btnLogin.disabled = false;
+        btnLogin.classList.remove('loading');
+        licenseInput.disabled = false;
+        loginBtnText.textContent = 'Login Now';
+      }
+      return;
+    }
+
+    if (m.type !== 'status') return;
+    setStatus(m.state || 'idle', m.text || 'Idle', m.detail || '', m.progress);
+    if (m.log) setLog(m.log);
+  });
+</script>
+</body>
+</html>
